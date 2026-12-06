@@ -50,7 +50,15 @@
       },
       onstop() { slots.light(-1); Object.keys(grids).forEach(k => grids[k].playhead(-1)); } });
     const top = v.appendChild(h('section.card')), tb = top.appendChild(h('div.studio-bar'));
-    W.play(tb, seq);
+    // On a phone the track is a long page: a round play button stays within reach once the real one has scrolled out of sight.
+    const fab = v.appendChild(h('button.fab', { type: 'button', hidden: true, 'aria-label': 'Play or stop the track', onclick() { A.init(); seq.toggle(); } }));
+    const paintFab = on => { fab.classList.toggle('on', on); fab.innerHTML = on ? W.ICON.stop : W.ICON.play; };
+    const playB = W.play(tb, seq, { onChange: paintFab });
+    paintFab(false);
+    if (window.IntersectionObserver) {
+      const seen = new IntersectionObserver(es => { fab.hidden = es[es.length - 1].isIntersecting; }); seen.observe(playB);
+      closers.push(() => seen.disconnect());
+    }
     W.slider(tb, { label: 'Tempo', min: 60, max: 180, step: 1, value: st.bpm, unit: 'BPM', onInput(x) { st.bpm = x; save(); } });
     const swingS = W.slider(tb, { label: 'Swing', min: 0, max: 0.5, step: 0.01, value: st.swing, fmt: pct, onInput(x) { st.swing = x; save(); } });
     W.select(tb, { label: 'Key', options: S.KEYS.map(k => ({ value: k, label: T.name(k, [1, 3, 8, 10].includes(k)) })), value: st.key, onChange(x) { st.key = x; refresh(); } });
@@ -109,11 +117,10 @@
       const isBass = kind === 'bass', degs = isBass ? S.BASS_ROWS.map(r => r.d) : S.LEAD_DEGS, part = st[kind], c = S.compile(st), flats = T.useFlats(st.key, seven(st.scale) ? st.scale : 'major');
       const midi = d => (isBass ? S.bassNote(c, bar, d) : S.leadNote(c, st, d)), tone = d => c.chords[bar].pcs.includes(T.pc(midi(d)));
       if (n() > 1) W.seg(body, { label: 'Bar', options: st.prog.map((r, i) => ({ value: i, label: (i + 1) + ' · ' + c.chords[i].name })), value: bar, onChange(b) { bar = b; renderTab(); } });
-      const g = grids.roll = W.grid(body, { rows: degs.map((d, r) => ({ label: isBass ? S.BASS_ROWS[r].label : T.name(midi(d), flats) + (tone(d) ? ' ●' : '') })), steps: 16, roll: true, mono: true, len: () => len, head: 'count',
+      const g = grids.roll = W.grid(body, { rows: degs.map((d, r) => ({ label: isBass ? S.BASS_ROWS[r].label : T.name(midi(d), flats) + (tone(d) ? ' ●' : '') })), steps: 16, roll: true, mono: true, cls: isBass ? 'wide-lab' : '', len: () => len, head: 'count',
         pattern: S.toGrid(part.bars[bar], degs), onChange(p) { part.bars[bar] = S.fromGrid(p, degs); save(); },
         onSet(r) { if (!seq.playing) A.note(midi(degs[r]), { dur: 0.3, patch: part.patch }); } });
-      if (isBass) g.el.style.setProperty('--labw', '100px');
-      else degs.forEach((d, r) => g.cells[r].forEach(k => k.classList.add(tone(d) ? 'c-tone' : 'c-pass')));
+      if (!isBass) degs.forEach((d, r) => g.cells[r].forEach(k => k.classList.add(tone(d) ? 'c-tone' : 'c-pass')));
       const row = W.row(body, 'mid');
       W.seg(row, { label: 'New notes', options: LENGTHS, value: len, onChange(x) { len = x; } });
       W.select(row, { label: 'Sound', options: PATCHES[kind].map(p => ({ value: p, label: PATCH_NAMES[p] })), value: part.patch, onChange(x) { part.patch = x; save(); } });

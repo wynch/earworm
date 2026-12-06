@@ -54,6 +54,16 @@ EW.chapter({ id, world: 'compose' | 'sound', title, tagline, icon, color, lesson
 - Build from `EW.W` widgets and the shared helpers (`EW.progSlots`, `EW.chordHit`, `EW.rollView`, `EW.bus`, `EW.fmtHz`) before writing new ones.
 - A game is `EW.game({ id, title, icon, color, blurb, cols, prompt, levels: [{ label, make }] })`, where `make()` returns one question (`{ prompt, play(), answer, options: [{ label, sub, value, hear() }] }`); or `custom(host, level, report)` for a game with its own screen. The same generators serve as missions inside lessons, through `W.quiz`.
 
+## Small screens
+
+Earworm is meant for a phone as much as for a computer, so every screen is checked at 375 px wide (and 320 px for overflow) before it is called done.
+
+- Under 640 px the navigation is a tab bar fixed to the bottom and the mission sticks under the top bar while its toy is on screen. A lesson shows the idea, then the mission, then the toy: the goal comes before the thing to play with. A met mission offers "Next" itself.
+- `W.keyboard` keeps its keys at least 34 px wide on a phone. A keyboard wider than its frame scrolls under a strip that shows the whole keyboard, the part in view and the lit keys; marking or flashing a key brings it into view. Dragging on the keys plays them, dragging the strip moves the view.
+- `W.grid` cuts a long row of steps into lines of whole beats when a step would be under 24 px wide (`T.perLine`, tested). Elements are placed by hand and the labels are copied on each line, so reach cells through `grid.cells[r][c]`, never by their order in the page, and give a grid with long labels `cls: 'wide-lab'` instead of setting `--labw` in a style.
+- `W.pads` takes fewer columns on a phone when there are many pads or long words. Do not set fixed widths on things that hold text.
+- Anything a finger must hit is at least 24 px in both directions, and 34 px or more where it can be.
+
 ## Sound rules
 
 - No audio files. Notes go through `A.note` / `A.chord` with a patch name, drums through `A.drum`, time through `A.seq` or `S.player` (both schedule ahead of the clock; never time notes with `setTimeout`).

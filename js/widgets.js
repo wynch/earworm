@@ -139,6 +139,7 @@
     const el = h('div.kb'), keys = {}, held = new Map(), whites = [];
     for (let m = o.from; m <= o.to; m++) if (!BLACK.includes(m % 12)) whites.push(m);
     const ww = 100 / whites.length;
+    el.style.setProperty('--whites', whites.length);
     const text = m => (typeof o.labels === 'function' ? o.labels(m) : o.labels === 'all' ? T.name(m, o.flats) : o.labels === 'c' && m % 12 === 0 ? T.nameOct(m) : '');
     whites.forEach((m, i) => { keys[m] = el.appendChild(h('div.key.w', { 'data-m': m, style: { left: i * ww + '%', width: ww + '%' } }, h('span.kl', text(m)))); });
     for (let m = o.from; m <= o.to; m++) if (BLACK.includes(m % 12)) {
@@ -171,15 +172,48 @@
       window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
       W.trash.push(() => { window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); held.forEach((x, s) => up(s)); });
     }
-    put(parent, el);
+    // On a narrow screen the keys keep a width a finger can hit (see .kb in the style sheet), so the keyboard is wider than its frame.
+    // The strip above it is a small picture of the whole keyboard: it shows which part is in view and which keys are lit, and dragging it moves the view.
+    const view = h('div.kb-view', el), win = h('i.kb-win'), map = h('div.kb-map', { 'aria-hidden': 'true' }, whites.map(() => h('b')), win), box = h('div.kb-box', map, view);
+    const LIT = /\b(on|root|alt|good|bad|hit|down)\b/;
+    const scrolls = () => view.scrollWidth > view.clientWidth + 1;
+    const frame = function () {
+      box.classList.toggle('scrolls', scrolls());
+      if (!view.scrollWidth) return;
+      win.style.left = view.scrollLeft / view.scrollWidth * 100 + '%'; win.style.width = Math.min(1, view.clientWidth / view.scrollWidth) * 100 + '%';
+    };
+    const lights = () => whites.forEach((m, i) => map.children[i].classList.toggle('lit', LIT.test(keys[m].className) || !!(keys[m + 1] && BLACK.includes((m + 1) % 12) && LIT.test(keys[m + 1].className))));
+    // Bring keys into view: centred when they fit, otherwise just far enough that some of them show.
+    const reveal = function (ks, jump) {
+      if (!ks.length || !scrolls()) return;
+      let a = Infinity, b = -Infinity;
+      ks.forEach(k => { a = Math.min(a, k.offsetLeft); b = Math.max(b, k.offsetLeft + k.offsetWidth); });
+      const room = view.clientWidth, x = view.scrollLeft;
+      if (a >= x && b <= x + room) return;
+      if (b - a > room && b > x && a < x + room) return;
+      const left = Math.max(0, b - a > room ? a - 8 : (a + b - room) / 2);
+      if (jump || !view.scrollTo) view.scrollLeft = left; else view.scrollTo({ left, behavior: 'smooth' });
+    };
+    const marked = () => Object.keys(keys).map(m => keys[m]).filter(k => LIT.test(k.className));
+    let settled = false;
+    const settle = function () { frame(); if (!settled && scrolls()) { settled = true; reveal(marked(), true); frame(); } };
+    view.addEventListener('scroll', frame, { passive: true });
+    const drag = function (e) { const r = map.getBoundingClientRect(); view.scrollLeft = (e.clientX - r.left) / r.width * view.scrollWidth - view.clientWidth / 2; };
+    map.addEventListener('pointerdown', e => { try { map.setPointerCapture(e.pointerId); } catch (x) { /* fine */ } map.classList.add('down'); drag(e); e.preventDefault(); });
+    map.addEventListener('pointermove', e => { if (map.classList.contains('down')) drag(e); });
+    ['pointerup', 'pointercancel'].forEach(t => map.addEventListener(t, () => map.classList.remove('down')));
+    const watch = new MutationObserver(lights); watch.observe(el, { attributes: true, attributeFilter: ['class'], subtree: true });
+    const sized = window.ResizeObserver ? new ResizeObserver(settle) : null; if (sized) sized.observe(view);
+    W.trash.push(() => { watch.disconnect(); if (sized) sized.disconnect(); });
+    put(parent, box); settle(); setTimeout(settle, 0);
     const each = (list, fn) => list.forEach(n => { if (n < 12 && o.from >= 12) { for (const m in keys) if (m % 12 === n) fn(keys[m]); } else if (keys[n]) fn(keys[n]); });
     return {
       el, keys,
       // mark(notes, cls): notes are MIDI numbers, or pitch classes (0..11) to mark in every octave
-      mark(list, cls) { each(list, k => k.classList.add(cls || 'on')); },
+      mark(list, cls) { const got = []; each(list, k => { k.classList.add(cls || 'on'); got.push(k); }); reveal(got); },
       unmark(cls) { for (const m in keys) keys[m].classList.remove(cls || 'on'); },
       only(list, cls) { this.unmark(cls); this.mark(list, cls); },
-      flash(m, ms, cls) { const k = keys[m]; if (!k) return; cls = cls || 'hit'; k.classList.add(cls); setTimeout(() => k.classList.remove(cls), ms || 220); },
+      flash(m, ms, cls) { const k = keys[m]; if (!k) return; cls = cls || 'hit'; k.classList.add(cls); reveal([k]); setTimeout(() => k.classList.remove(cls), ms || 220); },
       label(m, s) { if (keys[m]) keys[m].firstChild.textContent = s; },
       relabel(fn) { for (const m in keys) keys[m].firstChild.textContent = fn(+m) || ''; }
     };
@@ -192,14 +226,16 @@
   W.grid = function (parent, o) {
     const S = o.steps, beat = o.beat || 4;
     let pat = o.pattern ? o.pattern.map(r => r.slice()) : o.rows.map(() => Array(S).fill(0));
-    const el = h('div.grid' + (o.cls ? '.' + o.cls : '') + (o.roll ? '.roll' : '')), cells = [];
+    const el = h('div.grid' + (o.cls ? '.' + o.cls : '') + (o.roll ? '.roll' : '')), cells = [], heads = [], labs = [];
+    const label = r => h('button.g-lab', { type: 'button', tabindex: o.onLabel ? 0 : -1, onclick() { A.init(); if (o.onLabel) o.onLabel(r); } }, o.rows[r].label);
     el.style.setProperty('--steps', S);
+    let corner = null;
     if (o.head) {
-      el.appendChild(h('div.g-corner'));
-      for (let c = 0; c < S; c++) el.appendChild(h('div.g-head' + (c % beat === 0 ? '.b' : ''), o.head === 'count' ? (c % beat === 0 ? String(c / beat + 1) : '') : (o.head[c] == null ? '' : o.head[c])));
+      corner = el.appendChild(h('div.g-corner'));
+      for (let c = 0; c < S; c++) heads[c] = el.appendChild(h('div.g-head' + (c % beat === 0 ? '.b' : ''), o.head === 'count' ? (c % beat === 0 ? String(c / beat + 1) : '') : (o.head[c] == null ? '' : o.head[c])));
     }
     o.rows.forEach(function (row, r) {
-      el.appendChild(h('button.g-lab', { type: 'button', tabindex: o.onLabel ? 0 : -1, onclick() { A.init(); if (o.onLabel) o.onLabel(r); } }, row.label));
+      labs[r] = el.appendChild(label(r));
       cells[r] = [];
       for (let c = 0; c < S; c++) cells[r][c] = el.appendChild(h('div.cell' + (c % beat === 0 ? '.b' : '') + (Math.floor(c / beat) % 2 ? '.alt' : '') + (row.cls ? '.' + row.cls : ''), { 'data-r': r, 'data-c': c }));
     });
@@ -239,13 +275,51 @@
     });
     el.addEventListener('pointermove', function (e) {
       if (!painting) return;
-      const k = cellAt(e); if (!k || k === last) return; last = k;
-      const r = +k.dataset.r, c = +k.dataset.c; if (!!pat[r][c] !== !!painting.v) setCell(r, c, painting.v);
+      const k = cellAt(e); if (!k || k === last) return;
+      const r = +k.dataset.r, c = +k.dataset.c, lc = last ? +last.dataset.c : c;
+      const from = last && +last.dataset.r === r && Math.floor(lc / per) === Math.floor(c / per) ? lc : c;
+      last = k;
+      // a quick swipe reports only a few positions: fill every step it passed over in the row (on the same line)
+      for (let x = Math.min(from, c); x <= Math.max(from, c); x++) if (!!pat[r][x] !== !!painting.v) setCell(r, x, painting.v);
     });
     const end = () => { painting = null; };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('pointerleave', end);
+    // Lines. When the steps would be narrower than a finger can hit, the row is cut into lines like a score: every line shows all the rows
+    // for a few beats, with its own labels. Each element is then placed by hand, so the order of the elements never changes.
+    const MIN = 24, R = o.rows.length, HEAD = o.head ? 1 : 0;
+    let per = S, copies = [];
+    const copyLabels = () => copies.forEach(x => { if (x.r >= 0) { x.el.textContent = labs[x.r].textContent; x.el.className = labs[x.r].className; x.el.classList.toggle('sys', !HEAD && x.r === 0); } });
+    const place = (node, row, col, first) => { node.style.gridRow = row; node.style.gridColumn = col; node.classList.toggle('sys', !!first); };
+    const lay = function () {
+      const cs = getComputedStyle(el), room = el.clientWidth - (parseFloat(cs.getPropertyValue('--labw')) || 54), gap = parseFloat(cs.columnGap) || 0;
+      if (room <= 0) return;
+      const want = T.perLine(S, beat, room, gap, MIN);
+      if (want === per) return;
+      per = want;
+      copies.forEach(x => x.el.remove()); copies = [];
+      const lines = Math.ceil(S / per), cut = lines > 1;
+      el.classList.toggle('cut', cut); el.style.setProperty('--steps', per);
+      const all = [corner].concat(heads, labs, cells.flat()).filter(Boolean);
+      if (!cut) { all.forEach(n => { n.style.gridRow = ''; n.style.gridColumn = ''; n.classList.remove('sys'); }); return; }
+      const top = k => k * (R + HEAD) + 1;
+      for (let k = 0; k < lines; k++) {
+        if (corner) place(k ? add(h('div.g-corner'), -1) : corner, top(k), 1, k > 0);
+        for (let r = 0; r < R; r++) place(k ? add(label(r), r) : labs[r], top(k) + HEAD + r, 1, k > 0 && !HEAD && r === 0);
+      }
+      for (let c = 0; c < S; c++) {
+        const k = Math.floor(c / per), col = 2 + c % per;
+        if (heads[c]) place(heads[c], top(k), col, k > 0);
+        for (let r = 0; r < R; r++) place(cells[r][c], top(k) + HEAD + r, col, k > 0 && !HEAD && r === 0);
+      }
+      copyLabels();
+    };
+    const add = (node, r) => { copies.push({ el: el.appendChild(node), r }); return node; };
+    // a lesson may rewrite a label later: its copies on the other lines follow
+    const relabel = new MutationObserver(copyLabels); labs.forEach(x => relabel.observe(x, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] }));
+    const sized = window.ResizeObserver ? new ResizeObserver(lay) : null; if (sized) sized.observe(el);
+    W.trash.push(() => { relabel.disconnect(); if (sized) sized.disconnect(); });
     let ph = -1;
-    paint(); put(parent, el);
+    paint(); put(parent, el); lay(); setTimeout(lay, 0);
     return {
       el, cells,
       get pattern() { return pat; },
@@ -268,6 +342,9 @@
     o = o || {};
     const el = h('div.pads' + (o.cls ? '.' + o.cls : ''));
     if (o.cols) el.style.setProperty('--cols', o.cols);
+    // on a phone: no more columns than the longest word leaves room for (the style sheet reads --mcols under 520 px)
+    const longest = Math.max.apply(null, items.map(it => String(it.label).length).concat(0)), cols = o.cols || 4;
+    el.style.setProperty('--mcols', Math.min(cols, longest > 8 ? 2 : longest > 5 ? 3 : cols > 5 ? 4 : cols));
     const els = items.map(function (it, i) {
       const b = h('button.pad' + (it.cls ? '.' + it.cls : ''), { type: 'button' }, h('span.pad-main', it.label), it.sub ? h('span.pad-sub', it.sub) : null);
       if (it.color) b.style.setProperty('--c', it.color);

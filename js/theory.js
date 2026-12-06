@@ -236,6 +236,15 @@
 
   // ---- small helpers ------------------------------------------------------------------------
   T.rand = (a, b) => a + Math.random() * (b - a);
+  // How many steps of a step grid go on one line when a line is `room` wide and a step must be at least `min` wide (W.grid).
+  // All of them if they fit; otherwise whole beats, as many as fit, shared evenly between the lines.
+  T.perLine = function (steps, beat, room, gap, min) {
+    const fits = n => (room - gap * n) / n >= min;
+    if (fits(steps)) return steps;
+    let most = beat;
+    for (let n = beat; n < steps; n += beat) if (fits(n)) most = n;
+    return Math.min(steps, Math.ceil(steps / Math.ceil(steps / most) / beat) * beat);
+  };
   T.randInt = (a, b) => Math.floor(a + Math.random() * (b - a + 1));
   T.pick = arr => arr[Math.floor(Math.random() * arr.length)];
   T.weighted = function (pairs) {               // [[value, weight], ...]

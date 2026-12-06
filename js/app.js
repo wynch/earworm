@@ -102,25 +102,28 @@
     document.documentElement.style.setProperty('--accent', 'var(--' + c.color + ')');
     v.className = 'lesson';
     const dots = h('div.dots', c.lessons.map((x, k) => h('a' + (k === i ? '.cur' : '') + (store.isDone(c.id + '/' + x.id) ? '.done' : ''), { href: '#/l/' + c.id + '/' + x.id, title: x.title, 'aria-label': x.title })));
-    const stage = h('div.stage'), status = h('span.m-status'), mission = h('div.mission' + (store.isDone(id) ? '.done' : ''),
-      h('div.m-worm', { html: WORM }), h('div.m-body', h('span.m-tag', 'Mission'), h('span.m-text', { html: l.mission || 'Play with it.' }), status), h('div.m-check', '✓'));
     const prev = i > 0 ? c.lessons[i - 1] : null, nxt = c.lessons[i + 1], nc = EW.chapters[ci + 1];
     const nextHref = nxt ? '#/l/' + c.id + '/' + nxt.id : nc ? '#/l/' + nc.id + '/' + nc.lessons[0].id : '#/';
-    const nextBtn = h('a.btn' + (store.isDone(id) ? '' : '.ghost'), { href: nextHref }, nxt ? 'Next: ' + nxt.title + ' →' : nc ? 'Next chapter: ' + nc.title + ' →' : 'Back to the map');
-    v.appendChild(h('div.l-head', h('a.back', { href: '#/' }, '← Map'), h('span.l-ch', c.icon + ' ' + c.title), dots));
+    const nextText = nxt ? 'Next: ' + nxt.title : nc ? 'Next chapter: ' + nc.title : 'Back to the map';
+    const nextBtn = h('a.btn.l-next' + (store.isDone(id) ? '' : '.ghost'), { href: nextHref }, h('span.ell', nextText), nxt || nc ? h('span', '→') : null);
+    // The goal comes before the toy, and on a phone it stays in view while the toy is played with. Once it is met, it offers the way on.
+    const stage = h('div.stage'), status = h('span.m-status', { role: 'status' }), mission = h('div.mission' + (store.isDone(id) ? '.done' : ''),
+      h('div.m-worm', { html: WORM }), h('div.m-body', h('span.m-tag', 'Mission'), h('span.m-text', { html: l.mission || 'Play with it.' }), status), h('div.m-check', '✓'),
+      h('a.btn.small.m-next', { href: nextHref, 'aria-label': nextText }, nxt || nc ? 'Next →' : 'Map'));
+    v.appendChild(h('div.l-head', h('a.back', { href: '#/' }, '← Map'), h('span.l-ch', c.icon + ' ' + c.title), h('span.l-count', (i + 1) + ' / ' + c.lessons.length), dots));
     v.appendChild(h('h1', l.title));
     v.appendChild(h('div.intro', { html: l.intro }));
-    v.appendChild(stage); v.appendChild(mission);
+    v.appendChild(h('div.bench', mission, stage));
     if (l.tip) v.appendChild(h('div.tip', h('b', 'Composer’s tip'), h('span', { html: l.tip })));
     if (l.heard) v.appendChild(h('div.heard', h('b', '🎧 Hear it on record'), h('ul', l.heard.map(x => h('li', h('strong', x[0]), h('span', { html: ' ' + x[1] }))))));
-    v.appendChild(h('div.l-nav', prev ? h('a.btn.ghost', { href: '#/l/' + c.id + '/' + prev.id }, '← ' + prev.title) : h('span'), nextBtn));
+    v.appendChild(h('div.l-nav', prev ? h('a.btn.ghost.l-prev', { href: '#/l/' + c.id + '/' + prev.id, 'aria-label': 'Previous: ' + prev.title }, h('span', '←'), h('span.ell.wide', prev.title), h('span.narrow', 'Previous')) : null, nextBtn));
     const seen = new Set();
     const L = {
       id, chapter: c, color: W.css('--' + c.color),
       // The mission is complete.
       pass() {
         if (mission.classList.contains('done') && store.isDone(id)) return;
-        mission.classList.add('done'); nextBtn.classList.remove('ghost');
+        mission.classList.add('done', 'just'); nextBtn.classList.remove('ghost');
         if (store.setDone(id)) {
           A.sfx(doneIn(c) === c.lessons.length ? 'win' : 'good'); W.confetti(); paintXp();
           const d = dots.children[i]; if (d) d.classList.add('done');
@@ -248,6 +251,8 @@
       paint();
     }
     window.addEventListener('hashchange', route);
+    const bar = document.querySelector('.top'), fit = () => { if (bar) document.documentElement.style.setProperty('--top-h', bar.offsetHeight + 'px'); };
+    fit(); window.addEventListener('resize', fit);
     // Browsers keep audio asleep until the first touch or key press.
     const wake = () => { A.init(); };
     window.addEventListener('pointerdown', wake, { once: true }); window.addEventListener('keydown', wake, { once: true });

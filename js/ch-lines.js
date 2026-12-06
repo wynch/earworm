@@ -78,7 +78,7 @@
           const slots = EW.progSlots(el, st);
           const check = function (p) {
             const used = p.map(r => r.some(v => v > 0)), n = p.reduce((s, r) => s + r.filter(v => v > 0).length, 0);
-            L.status(n + ' notes · ' + (used.every(Boolean) ? 'root, fifth and octave all used ✓' : 'still missing: ' + LABELS.filter((_, i) => !used[i]).join(', ').toLowerCase()));
+            L.status(n + (n === 1 ? ' note · ' : ' notes · ') + (used.every(Boolean) ? 'root, fifth and octave all used ✓' + (n < 4 ? ' · now make it four notes or more' : '') : 'still missing: ' + LABELS.filter((_, i) => !used[i]).join(', ').toLowerCase()));
             if (used.every(Boolean) && n >= 4) L.pass();
           };
           const seq = S.player(() => st, { ui(i, bar) { grid.playhead(i); if (i === 0) slots.light(bar % 4); }, onstop() { grid.playhead(-1); slots.light(-1); } });
@@ -150,9 +150,8 @@
             if (full && root && appr) L.pass();
           };
           const seq = S.player(() => st, { ui(i, bar) { if (i % 4 === 0) grid.playhead(i / 4); if (i === 0) slots.light(bar % 4); }, onstop() { grid.playhead(-1); slots.light(-1); } });
-          const grid = W.grid(el, { rows: ROWS.map(r => ({ label: r[1] })), steps: 4, beat: 1, roll: true, mono: true, len: () => 1, head: ['Beat 1', 'Beat 2', 'Beat 3', 'Beat 4'], onChange: sync,
+          const grid = W.grid(el, { rows: ROWS.map(r => ({ label: r[1] })), steps: 4, beat: 1, roll: true, mono: true, cls: 'wide-lab', len: () => 1, head: ['Beat 1', 'Beat 2', 'Beat 3', 'Beat 4'], onChange: sync,
             onSet(r) { if (!seq.playing) A.note(S.bassNote(S.compile(st), 0, DEGS[r]), { dur: 0.35, patch: 'bass' }); } });
-          grid.el.style.setProperty('--labw', '104px');
           const row = W.row(el, 'mid');
           W.play(row, seq);
           W.btn(row, 'Roots only', () => grid.set(ROWS.map(r => (r[0] === 0 ? [1, 1, 1, 1] : zeros(4)))), 'ghost');

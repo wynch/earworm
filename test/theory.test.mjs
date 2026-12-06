@@ -5,6 +5,22 @@ import assert from 'node:assert/strict';
 await import('../js/theory.js');
 const T = globalThis.EW.T;
 
+test('a step grid is cut into lines of whole beats when its steps get too narrow', () => {
+  assert.equal(T.perLine(16, 4, 800, 3, 24), 16);            // a wide screen: one line
+  assert.equal(T.perLine(16, 4, 277, 3, 24), 8);             // a phone: two lines of two beats
+  assert.equal(T.perLine(16, 4, 222, 3, 24), 8);             // a small phone still holds two beats a line
+  assert.equal(T.perLine(16, 4, 150, 3, 24), 4);             // very narrow: one beat a line
+  assert.equal(T.perLine(32, 4, 277, 3, 24), 8);
+  assert.equal(T.perLine(12, 1, 277, 3, 24), 6);             // twelve song parts: two even lines, not ten and two
+  assert.equal(T.perLine(7, 1, 277, 3, 24), 7);
+  assert.equal(T.perLine(8, 2, 120, 3, 24), 4);
+  assert.equal(T.perLine(4, 1, 40, 3, 24), 1);               // never fewer than one beat
+  for (const steps of [4, 8, 12, 16, 32]) for (const room of [60, 150, 277, 500, 900]) {
+    const n = T.perLine(steps, 4, room, 3, 24);
+    assert.ok(n >= 4 && n <= Math.max(4, steps) && n % 4 === 0, steps + ' steps in ' + room);
+  }
+});
+
 test('notes and frequencies', () => {
   assert.equal(T.freq(69), 440);
   assert.equal(Math.round(T.freq(81)), 880);                 // an octave up doubles the frequency

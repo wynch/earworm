@@ -53,7 +53,7 @@
           const notes = () => { const out = [root]; steps.forEach(s => out.push(out[out.length - 1] + s)); return out; };
           const draw = function () {
             slots.innerHTML = '';
-            for (let i = 0; i < 7; i++) slots.appendChild(h('span.slot' + (steps[i] ? (steps[i] === TARGET[i] ? '.ok' : '.no') : ''), steps[i] ? (steps[i] === 2 ? 'Whole' : 'Half') : '?'));
+            for (let i = 0; i < 7; i++) slots.appendChild(h('span.slot' + (steps[i] ? (steps[i] === TARGET[i] ? '.ok' : '.no') : ''), steps[i] ? [h('span.wide', steps[i] === 2 ? 'Whole' : 'Half'), h('span.narrow', steps[i] === 2 ? 'W' : 'H')] : '?'));
             kb.unmark('on'); kb.unmark('root'); kb.mark(notes(), 'on'); kb.mark([root], 'root');
           };
           const add = function (s) {
