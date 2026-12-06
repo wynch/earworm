@@ -12,9 +12,14 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('earworm-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// Same-origin GET requests are answered from the cache first; the network is the fallback (and the page itself falls back to the cached shell).
+// Requests for this app's own files are answered from its cache first. A file that is missing there (other apps
+// published on the same site may clear caches they do not own) is fetched and stored again. With no network, a
+// page that is not in the cache falls back to the cached shell.
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  event.respondWith(caches.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).catch(() => (req.mode === 'navigate' ? caches.match('./') : Response.error()))));
+  if (req.method !== 'GET' || !req.url.startsWith(self.registration.scope)) return;
+  event.respondWith(caches.open(CACHE).then(cache => cache.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(res => {
+    if (res.ok) cache.put(req, res.clone());
+    return res;
+  }).catch(() => (req.mode === 'navigate' ? cache.match('./') : Response.error())))));
 });

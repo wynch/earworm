@@ -92,5 +92,6 @@ Anything from outside (a link, an imported file, `localStorage`) goes through `S
 
 - No dependencies, no external requests, no tracking. The page must work from `file://` and offline.
 - Keep `theory.js` and `song.js` free of the DOM so they stay testable.
+- The published site shares its origin with the owner's other apps on GitHub Pages, so storage is shared too. Everything Earworm stores carries its name (the `earworm.v1` key, caches named `earworm-<version>`), and the service worker only reads, writes and deletes its own caches.
 - Run `npm test` before calling a change done, and look at the changed screen in a browser: the tests cannot hear.
 - The repository is public. No personal data in files or commits: the commit identity is a GitHub no-reply address, set in this repository's own git config. A test fails on a home-folder path or an email address in any file.
