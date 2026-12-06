@@ -1,0 +1,11 @@
+{
+  "name": "earworm",
+  "private": true,
+  "type": "module",
+  "description": "Music theory for composers, learned by playing: a static web app with no dependencies.",
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "build": "node tools/build.mjs",
+    "icons": "node tools/icons.mjs"
+  }
+}

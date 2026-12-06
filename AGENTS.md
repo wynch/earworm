@@ -1,0 +1,96 @@
+Earworm: music theory for composers, learned by playing. Short interactive missions on rhythm, notes, chords, bass, melody and form, then on sound (waves, synthesis, effects, mixing); a Studio to write a track and take it away as WAV, MIDI or a link; an Arcade of ear-training games. A static single-page app in plain JavaScript with no dependencies and no build step: every sound is synthesised with the Web Audio API. This file is the whole working agreement for this folder.
+
+## Run, check, build
+
+| What | How |
+|---|---|
+| Run | open `index.html`, or any static server on this folder (locally: preview config `earworm`, port 8821). Nothing to compile. |
+| Tests | `npm test` (Node's test runner; no DOM, no packages to install) |
+| Build | `npm run build` → `dist/`: the site with a stamped service worker, and `dist/earworm.html`, the whole app in one file |
+| Deploy | push to `main`: `.github/workflows/deploy.yml` tests, builds and publishes `dist/` to GitHub Pages (https://wynch.github.io/earworm/) |
+| Icons | `npm run icons` redraws the PNG icons and `icons/icon.svg` |
+
+## Files
+
+Scripts are classic `<script>` files loaded in the order below and sharing one namespace, `window.EW`. That is what lets the app run from `file://` and as one HTML file. A new script must be added to `index.html` (a test checks it); the build and the service worker read the list from there.
+
+| Path | Holds |
+|---|---|
+| `index.html` | The shell: header, navigation, `<main id="view">`, the script list |
+| `css/app.css` | All styles. Colours are variables; a lesson's colour arrives as `--accent`. No `url()` and no imports. |
+| `js/theory.js` | `EW.T`: pure arithmetic. Notes, scales, chords, roman numerals, voice leading, Euclidean rhythms. Loads in Node. |
+| `js/audio.js` | `EW.A`: the audio context, master chain, synth patches, drum synthesis, the sequencer, effects, offline rendering, WAV |
+| `js/widgets.js` | `EW.W`: what lessons are built from (`h`, slider, seg, select, toggle, btn, play, meter, xy, keyboard, grid, pads, canvas, scope, necklace, fifths, quiz, toast, confetti, download) |
+| `js/song.js` | `EW.S`: a song as plain data, its player, generators (grooves, bass styles, melodies), MIDI, WAV, share links, `clean`. Loads in Node. |
+| `js/app.js` | Saved progress (`EW.store`), the router, the map, the lesson screen, the arcade shell, the About page |
+| `js/games.js` | The eight Arcade games |
+| `js/ch-rhythm.js`, `ch-notes.js`, `ch-harmony.js`, `ch-lines.js` | The Compose chapters: rhythm; notes and intervals; chords and progressions; bass, melody and form |
+| `js/ch-sound.js`, `ch-studio.js` | The Sound chapters: waves and synthesis; effects and mixing |
+| `js/studio.js` | The Studio screen |
+| `sw.js` | The service worker. Its version and file list are placeholders the build fills in. |
+| `tools/build.mjs` | Builds `dist/`. `tools/icons.mjs` draws the icons (its own PNG writer). |
+| `test/` | `theory`, `song` (format, MIDI, links, cleaning) and `project` (every script parses, the build stands alone, no personal data in the files) |
+
+Routes are hashes: `#/` (the map), `#/l/<chapter>/<lesson>`, `#/studio`, `#/studio/<encoded song>` (a shared link), `#/arcade`, `#/arcade/<game>/<level>`, `#/about`. Progress is one `localStorage` value, `earworm.v1`.
+
+## Adding a lesson
+
+A chapter registers itself; chapters appear on the map in script order.
+
+```js
+EW.chapter({ id, world: 'compose' | 'sound', title, tagline, icon, color, lessons: [{
+  id, title,
+  intro,      // one or two sentences of HTML: the idea
+  mission,    // what to do, as an instruction
+  tip,        // optional hint
+  heard: [[track or artist, html]],   // optional: where to hear it on records
+  mount(el, L) { /* build the toy in el */ }
+}] });
+```
+
+`L` is the lesson's handle: `L.pass()` (mission done, once), `L.status(text)`, `L.collect(key, need, noun)` (count distinct things tried; passes at `need`), `L.onStop(fn)` (clean-up when the lesson closes), `L.song` (the player's own Studio song), `L.studioBtn(parent, label, apply)` (a button that copies something from the lesson into that song), `L.color`.
+
+- A lesson is a toy with a goal, not a page to read. The mission must be checkable by the code and passable in a minute or two. Text stays short: the idea in `intro`, the rest is found by playing.
+- Build from `EW.W` widgets and the shared helpers (`EW.progSlots`, `EW.chordHit`, `EW.rollView`, `EW.bus`, `EW.fmtHz`) before writing new ones.
+- A game is `EW.game({ id, title, icon, color, blurb, cols, prompt, levels: [{ label, make }] })`, where `make()` returns one question (`{ prompt, play(), answer, options: [{ label, sub, value, hear() }] }`); or `custom(host, level, report)` for a game with its own screen. The same generators serve as missions inside lessons, through `W.quiz`.
+
+## Sound rules
+
+- No audio files. Notes go through `A.note` / `A.chord` with a patch name, drums through `A.drum`, time through `A.seq` or `S.player` (both schedule ahead of the clock; never time notes with `setTimeout`).
+- `A.stopAll()` runs on every route change. It replaces the shared buses (`A.out`, `A.dry`, `A.raw`) and raises `A.gen`; anything holding an old bus is silent afterwards. `S.player` checks `A.gen` and rewires itself.
+- A lesson with its own audio graph (an oscillator that keeps running, an effect chain) gets its output from `EW.bus(L, { fft, room, raw })`: it is wired to the master directly, survives `A.stopAll()`, and is unplugged when the lesson closes. Stop every running oscillator and LFO in `L.onStop`.
+- Timers and window listeners register their clean-up with `L.onStop` or `W.trash`.
+- Everything passes through the master limiter. Keep patches at a level where a full chord does not push it.
+
+## The song
+
+One plain object, used by the lessons, the Studio, the exports and the links. The header of `js/song.js` is the reference:
+
+```js
+{ v: 1, bpm, swing, key /* 0..11 */, scale,
+  prog: ['I', 'V', 'vi', 'IV'],                         // one roman numeral per bar, up to 8
+  drums: { kick: 'x...x...x...x...', snare, hat, ohat, clap },   // one bar of sixteen steps each
+  chords: { style, patch },
+  bass: { patch, bars: [[[step, degree, length], …], …] },      // one list of notes per bar
+  lead: { patch, bars: […] },
+  mix: { drums, bass, chords, lead },                   // 0..1
+  mute: {}, arr: [{ name, on: { drums, bass, chords, lead } }] }
+```
+
+Bass degrees count scale steps up from the chord's root (0 root, 2 third, 4 fifth, 7 octave); 100 and 101 are the notes a semitone below and above the next chord's root. Lead degrees count scale steps from the tonic.
+
+Anything from outside (a link, an imported file, `localStorage`) goes through `S.clean` before use. Text from a song is never written as HTML.
+
+## Content rules
+
+- Page copy is English, plain words, short sentences. Explain a term the first time it appears.
+- Famous tracks are named as landmarks, with what to listen for. The app holds no recordings and no samples, and never plays the melody or riff of a work under copyright: a study uses the same ingredients (tempo, chord loop, drum pattern, sound trick). Whole melodies only for public-domain tunes.
+- Facts about records (tempo, key, chords, the gear used) are checked against a source before they are written. If unsure, describe the technique and leave the claim out.
+- The explanations are original. Sources that shaped them are listed on the About page and in the README.
+
+## Rules
+
+- No dependencies, no external requests, no tracking. The page must work from `file://` and offline.
+- Keep `theory.js` and `song.js` free of the DOM so they stay testable.
+- Run `npm test` before calling a change done, and look at the changed screen in a browser: the tests cannot hear.
+- The repository is public. No personal data in files or commits: the commit identity is a GitHub no-reply address, set in this repository's own git config. A test fails on a home-folder path or an email address in any file.
