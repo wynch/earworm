@@ -38,6 +38,7 @@
   // ---- router -------------------------------------------------------------------------------
   const view = () => document.getElementById('view');
   let closers = [];
+  let up = null;      // the update watcher (js/update.js); null where there is no service worker
   const close = function () {
     closers.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); closers = [];
     W.flush(); A.stopAll();
@@ -204,6 +205,17 @@
       ['Chris Wilson: A Tale of Two Clocks', 'https://web.dev/articles/audio-scheduling', 'How to keep time in a browser. The sequencer here follows it.'],
       ['MDN: Web Audio API', 'https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API', 'Every sound in Earworm is synthesised with it. There are no audio files.']]]
   ];
+  // The build that is running, and a way to ask for a newer one: an installed copy has no reload button.
+  function version() {
+    const say = h('span.note', { role: 'status' }, ' Version ' + up.build + '. New versions load by themselves.');
+    return h('p', W.btn(null, 'Check for a new version', function () {
+      say.textContent = ' Checking…';
+      up.ask().then(function (r) {
+        say.textContent = r === 'found' ? ' A new version is on its way. It loads as soon as it is ready.' :
+          r === 'none' ? ' Version ' + up.build + ' is the latest.' : ' No answer from the server. Try again when you are online.';
+      });
+    }, 'ghost'), say);
+  }
   function about(v) {
     v.className = 'about';
     v.appendChild(h('h1', 'About Earworm'));
@@ -215,7 +227,8 @@
       single ? h('p', 'This is the single-file edition: this one HTML file is the whole app. Copy it anywhere, it needs no network.') :
         location.protocol === 'file:' ? h('p', 'You are running it straight from a folder: copy the folder anywhere, it needs no network.') :
         document.querySelector('meta[name="ew-build"]') ? h('p', h('a.btn.ghost', { href: 'earworm.html', download: 'earworm.html' }, 'Download the single-file edition'), h('span.note', ' One HTML file holding the whole app. Open it from a USB stick, no network needed.')) :
-          h('p.note', 'The single-file edition is made by the build (npm run build).')]);
+          h('p.note', 'The single-file edition is made by the build (npm run build).'),
+      up ? version() : null]);
     sec('About the famous tracks', [
       h('p', 'Earworm holds no recordings and no samples. When a lesson names a track by Daft Punk, Kraftwerk, Giorgio Moroder or anyone else, it is telling you where to hear the idea. What plays here is a study built from the same ingredients (the tempo, the chord loop, the drum pattern, the sound trick), never a copy of the melody or the riff.'),
       h('p', 'Whole melodies are played only for tunes old enough to belong to everyone: Ode to Joy, Beethoven’s Fifth, Twinkle Twinkle, Frère Jacques, Amazing Grace, Bach, Pachelbel. For the real thing, go and listen to the records. That is the best homework there is.')]);
@@ -250,7 +263,9 @@
       vol.addEventListener('click', function () { const v = A.volume > 0.6 ? 0.4 : A.volume > 0 ? 0 : 0.8; A.setVolume(v); store.data.vol = v; store.save(); paint(); if (v) { A.init(); A.sfx('tick'); } });
       paint();
     }
-    window.addEventListener('hashchange', route);
+    // A new build takes over by itself (js/update.js): at a change of screen, the stored build is loaded instead.
+    up = EW.update.start(close);
+    window.addEventListener('hashchange', () => { if (!(up && up.go())) route(); });
     const bar = document.querySelector('.top'), fit = () => { if (bar) document.documentElement.style.setProperty('--top-h', bar.offsetHeight + 'px'); };
     fit(); window.addEventListener('resize', fit);
     // Browsers keep audio asleep until the first touch or key press.
@@ -258,6 +273,6 @@
     window.addEventListener('pointerdown', wake, { once: true }); window.addEventListener('keydown', wake, { once: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) A.sleep(); else if (A.ctx) A.ctx.resume(); });
     route();
-    if (document.querySelector('meta[name="ew-build"]') && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { /* offline support is optional */ });
+    if (up && up.updated) W.toast('Updated to the latest version.');
   };
 })();

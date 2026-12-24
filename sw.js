@@ -9,6 +9,8 @@ const CACHE = 'earworm-' + VERSION;
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
 });
+// A new worker does not wait for open pages to close: it takes them over as soon as its files are stored. The page
+// (js/update.js) relies on that to reload into the new build.
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('earworm-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });

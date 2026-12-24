@@ -11,7 +11,7 @@ Music theory for people who want to write music, learned by playing with it. Rhy
 - **A studio.** Chords, drums, bass, a lead line, a mixer and an arrangement on one page. What you build in a lesson can be sent there with one tap.
 - **Take your track away.** Download it as a WAV file, as a MIDI file for any music software, or as a link that holds the whole song.
 - **An arcade.** Eight ear-training games: intervals, chords, metres, famous loops, cadences, scales, EQ bands, and copying a beat by ear.
-- **Portable.** No account, no server, no tracking, no dependencies. It works offline once loaded, installs to a phone's home screen, and also comes as a single HTML file you can keep on a USB stick.
+- **Portable.** No account, no server, no tracking, no dependencies. It works offline once loaded, installs to a phone's home screen and updates itself there, and also comes as a single HTML file you can keep on a USB stick.
 - **Yours.** Progress and your track stay in your browser. Export them as one JSON file, import them elsewhere.
 
 ## About the famous tracks
@@ -23,7 +23,7 @@ Earworm contains no recordings and no samples. A track by a named artist is ment
 There is nothing to install and nothing to compile: open `index.html` in a browser, or serve the folder with any static server.
 
 ```bash
-npm test          # theory, song format, MIDI, the build, and a check that no personal data is in the files
+npm test          # theory, song format, MIDI, updates, the service worker, the build, and a check that no personal data is in the files
 npm run build     # → dist/ (the site with offline support) and dist/earworm.html (the single-file edition)
 npm run icons     # redraws the PNG icons
 ```

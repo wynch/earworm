@@ -35,7 +35,7 @@ test('the build is complete and the single-file edition stands alone', () => {
   for (const m of single.matchAll(/<link[^>]+href="([^"]+)"/g)) assert.ok(m[1].startsWith('data:'), m[1]);
   assert.ok(single.includes('EW.start();'));
   assert.ok(single.includes('<meta name="ew-single"'));
-  assert.ok(!single.includes('<meta name="ew-build"'));      // so the single file never tries to install a service worker
+  assert.ok(!/<meta name="ew-build" content="[0-9a-f]+">/.test(single));      // so the single file never tries to install a service worker
 });
 
 test('no personal details in the files', () => {

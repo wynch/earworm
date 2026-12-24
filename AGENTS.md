@@ -4,7 +4,7 @@ Earworm: music theory for composers, learned by playing. Short interactive missi
 
 | What | How |
 |---|---|
-| Run | open `index.html`, or any static server on this folder (locally: preview config `earworm`, port 8821). Nothing to compile. |
+| Run | open `index.html`, or any static server on this folder (locally: preview config `earworm`, port 8821). Nothing to compile. The service worker and the updates exist only in the built site: after `npm run build`, preview config `earworm-dist` (port 8822) serves `dist/`. |
 | Tests | `npm test` (Node's test runner; no DOM, no packages to install) |
 | Build | `npm run build` → `dist/`: the site with a stamped service worker, and `dist/earworm.html`, the whole app in one file |
 | Deploy | push to `main`: `.github/workflows/deploy.yml` tests, builds and publishes `dist/` to GitHub Pages (https://wynch.github.io/earworm/) |
@@ -22,14 +22,15 @@ Scripts are classic `<script>` files loaded in the order below and sharing one n
 | `js/audio.js` | `EW.A`: the audio context, master chain, synth patches, drum synthesis, the sequencer, effects, offline rendering, WAV |
 | `js/widgets.js` | `EW.W`: what lessons are built from (`h`, slider, seg, select, toggle, btn, play, meter, xy, keyboard, grid, pads, canvas, scope, necklace, fifths, quiz, toast, confetti, download) |
 | `js/song.js` | `EW.S`: a song as plain data, its player, generators (grooves, bass styles, melodies), MIDI, WAV, share links, `clean`. Loads in Node. |
+| `js/update.js` | `EW.update`: registers the service worker and reloads the page into a new build once the worker has stored it. `watch` holds the decisions and loads in Node. |
 | `js/app.js` | Saved progress (`EW.store`), the router, the map, the lesson screen, the arcade shell, the About page |
 | `js/games.js` | The eight Arcade games |
 | `js/ch-rhythm.js`, `ch-notes.js`, `ch-harmony.js`, `ch-lines.js` | The Compose chapters: rhythm; notes and intervals; chords and progressions; bass, melody and form |
 | `js/ch-sound.js`, `ch-studio.js` | The Sound chapters: waves and synthesis; effects and mixing |
 | `js/studio.js` | The Studio screen |
-| `sw.js` | The service worker. Its version and file list are placeholders the build fills in. |
+| `sw.js` | The service worker: answers from its cache, and takes over open pages as soon as a new build is stored. Its version and file list are placeholders the build fills in. |
 | `tools/build.mjs` | Builds `dist/`. `tools/icons.mjs` draws the icons (its own PNG writer). |
-| `test/` | `theory`, `song` (format, MIDI, links, cleaning) and `project` (every script parses, the build stands alone, no personal data in the files) |
+| `test/` | `theory`, `song` (format, MIDI, links, cleaning), `update` (when a page reloads into a new build, and when it must not), `sw` (the service worker against a stand-in browser) and `project` (every script parses, the build stands alone, no personal data in the files) |
 
 Routes are hashes: `#/` (the map), `#/l/<chapter>/<lesson>`, `#/studio`, `#/studio/<encoded song>` (a shared link), `#/arcade`, `#/arcade/<game>/<level>`, `#/about`. Progress is one `localStorage` value, `earworm.v1`.
 
@@ -102,6 +103,7 @@ Anything from outside (a link, an imported file, `localStorage`) goes through `S
 
 - No dependencies, no external requests, no tracking. The page must work from `file://` and offline.
 - Keep `theory.js` and `song.js` free of the DOM so they stay testable.
-- The published site shares its origin with the owner's other apps on GitHub Pages, so storage is shared too. Everything Earworm stores carries its name (the `earworm.v1` key, caches named `earworm-<version>`), and the service worker only reads, writes and deletes its own caches.
+- The published site shares its origin with the owner's other apps on GitHub Pages, so storage is shared too. Everything Earworm stores carries its name (the `earworm.v1` key, `earworm.updated` in the tab's storage, caches named `earworm-<version>`), and the service worker only reads, writes and deletes its own caches. A test checks the worker.
+- A new build reaches an open or installed copy by itself. The worker takes over as soon as the build's files are stored; the page then reloads, at once if nobody has touched it, otherwise at the next change of screen (`js/update.js`). That reload must stay harmless: keep every route in the hash, save what is worth keeping as it changes, and give anything that saves late a closer (`L.onStop`, the Studio's `closers`), since closers run before the reload. The About page shows the running build and can ask for a newer one.
 - Run `npm test` before calling a change done, and look at the changed screen in a browser: the tests cannot hear.
 - The repository is public. No personal data in files or commits: the commit identity is a GitHub no-reply address, set in this repository's own git config. A test fails on a home-folder path or an email address in any file.

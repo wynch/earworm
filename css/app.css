@@ -378,6 +378,11 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 
 .sources { padding-left: 1.1em; margin: .3em 0; color: var(--dim); }
 .sources li { margin: .35em 0; }
 .about .lead, .studio .lead, .arcade .lead { margin-left: 0; }
+/* On a phone, a button that comes with an explanation takes the full width, and the explanation goes below it. */
+@media (max-width: 520px) {
+  .about p > .btn { display: flex; width: 100%; }
+  .about p > .btn + .note { display: block; margin-top: 8px; }
+}
 
 /* ---- studio ---- */
 .studio-bar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
